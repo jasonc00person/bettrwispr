@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import "./index.css";
 import { X } from "lucide-react";
 import { useToast } from "./components/ui/useToast";
-import { LoadingDots } from "./components/ui/LoadingDots";
 import { useHotkey } from "./hooks/useHotkey";
 import { formatHotkeyListLabel } from "./utils/hotkeys";
 import { useWindowDrag } from "./hooks/useWindowDrag";
@@ -27,19 +26,43 @@ const SoundWaveIcon = ({ size = 16 }) => {
   );
 };
 
-// Voice Wave Animation Component (for processing state)
-const VoiceWaveIndicator = ({ isListening }) => {
+// Dot-row waveform: flat white dots at rest that stretch into bars while listening
+const DotWaveform = ({ isListening, dotCount = 10 }) => {
   return (
-    <div className="flex items-center justify-center gap-0.5">
-      {[...Array(4)].map((_, i) => (
+    <div className="flex items-center justify-center gap-[3px]" style={{ height: 16 }}>
+      {[...Array(dotCount)].map((_, i) => (
         <div
           key={i}
-          className={`w-0.5 bg-white rounded-full transition-[height] duration-150 ${
-            isListening ? "animate-pulse h-4" : "h-2"
-          }`}
+          className="bg-white rounded-full"
           style={{
-            animationDelay: isListening ? `${i * 0.1}s` : "0s",
-            animationDuration: isListening ? `${0.6 + i * 0.1}s` : "0s",
+            width: 3,
+            height: 3,
+            animation: isListening
+              ? `bw-wave 0.9s ease-in-out ${(i % 5) * 0.12}s infinite`
+              : "none",
+          }}
+        />
+      ))}
+    </div>
+  );
+};
+
+// Segmented ring spinner shown while a transcription is being processed
+const ProcessingSpinner = ({ size = 15 }) => {
+  return (
+    <div
+      className="relative"
+      style={{ width: size, height: size, animation: "bw-spin 0.9s steps(8) infinite" }}
+    >
+      {[...Array(8)].map((_, i) => (
+        <div
+          key={i}
+          className="absolute left-1/2 top-1/2 rounded-full bg-white"
+          style={{
+            width: 1.8,
+            height: 4.2,
+            opacity: 0.25 + (i / 8) * 0.75,
+            transform: `translate(-50%, -50%) rotate(${i * 45}deg) translateY(${-size / 2 + 2}px)`,
           }}
         />
       ))}
@@ -212,7 +235,6 @@ export default function App() {
     micCaptureStatus,
     toggleListening,
     cancelRecording,
-    cancelProcessing,
   } = useAudioRecording(toast, {
     onToggle: handleDictationToggle,
   });
@@ -305,44 +327,27 @@ export default function App() {
     return "idle";
   };
 
-  const micState = getMicState();
+  // Dev-only: force a pill state for browser-based styling (?pillState=recording|processing|unavailable)
+  const devForcedState = import.meta.env.DEV
+    ? new URLSearchParams(window.location.search).get("pillState")
+    : null;
+  const micState = devForcedState || getMicState();
 
-  const getMicButtonProps = () => {
-    const baseClasses =
-      "rounded-full w-10 h-10 flex items-center justify-center relative overflow-hidden border-2 border-white/70 cursor-pointer";
-
+  const micTooltip = (() => {
     switch (micState) {
-      case "idle":
-      case "hover":
-        return {
-          className: `${baseClasses} bg-black/50 cursor-pointer`,
-          tooltip: formatHotkeyListLabel(hotkey),
-        };
       case "recording":
-        return {
-          className: `${baseClasses} bg-primary cursor-pointer`,
-          tooltip: t("app.mic.recording"),
-        };
+        return t("app.mic.recording");
       case "unavailable":
-        return {
-          className: `${baseClasses} bg-amber-500 cursor-pointer`,
-          tooltip: t("app.mic.waitingForMicrophone"),
-        };
+        return t("app.mic.waitingForMicrophone");
       case "processing":
-        return {
-          className: `${baseClasses} bg-accent cursor-not-allowed`,
-          tooltip: t("app.mic.processing"),
-        };
+        return t("app.mic.processing");
       default:
-        return {
-          className: `${baseClasses} bg-black/50 cursor-pointer`,
-          style: { transform: "scale(0.8)" },
-          tooltip: t("app.mic.clickToSpeak"),
-        };
+        return formatHotkeyListLabel(hotkey) || t("app.mic.clickToSpeak");
     }
-  };
+  })();
 
-  const micProps = getMicButtonProps();
+  const isExpanded = micState === "recording" || micState === "unavailable";
+  const isBusy = micState === "processing";
 
   return (
     <div className="dictation-window">
@@ -369,26 +374,8 @@ export default function App() {
             }
           }}
         >
-          {(isRecording || isProcessing) && isHovered && (
-            <button
-              aria-label={
-                isRecording ? t("app.buttons.cancelRecording") : t("app.buttons.cancelProcessing")
-              }
-              onClick={(e) => {
-                e.stopPropagation();
-                isRecording ? cancelRecording() : cancelProcessing();
-              }}
-              className="group/cancel w-5 h-5 rounded-full bg-surface-2/90 hover:bg-destructive border border-border hover:border-destructive/70 flex items-center justify-center transition-colors duration-150 shadow-sm backdrop-blur-sm"
-            >
-              <X
-                size={10}
-                strokeWidth={2.5}
-                className="text-foreground group-hover/cancel:text-destructive-foreground transition-colors duration-150"
-              />
-            </button>
-          )}
           <Tooltip
-            content={micProps.tooltip}
+            content={micTooltip}
             align={
               panelStartPosition === "bottom-left"
                 ? "left"
@@ -397,8 +384,11 @@ export default function App() {
                   : "right"
             }
           >
-            <button
+            <div
               ref={buttonRef}
+              role="button"
+              tabIndex={0}
+              aria-label={micTooltip}
               onMouseDown={(e) => {
                 setIsCommandMenuOpen(false);
                 setDragStartPos({ x: e.clientX, y: e.clientY });
@@ -422,7 +412,7 @@ export default function App() {
                 setDragStartPos(null);
               }}
               onClick={(e) => {
-                if (!hasDragged) {
+                if (!hasDragged && !isExpanded && !isBusy) {
                   setIsCommandMenuOpen(false);
                   toggleListening();
                 }
@@ -437,55 +427,77 @@ export default function App() {
               }}
               onFocus={() => setIsHovered(true)}
               onBlur={() => setIsHovered(false)}
-              className={micProps.className}
+              className="flex items-center overflow-hidden select-none"
               style={{
-                ...micProps.style,
-                cursor:
-                  micState === "processing"
-                    ? "not-allowed !important"
-                    : isDragging
-                      ? "grabbing !important"
-                      : "pointer !important",
+                backgroundColor: "#1a1a1a",
+                borderRadius: 999,
+                height: isExpanded || isBusy ? 34 : 28,
+                padding: isExpanded ? "0 4px" : isBusy ? "0 12px" : "0 10px",
+                gap: isExpanded ? 6 : 6,
+                boxShadow: "0 4px 14px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3)",
+                cursor: isBusy ? "default" : isDragging ? "grabbing" : "pointer",
                 transition:
-                  "transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s ease-out",
+                  "height 0.2s cubic-bezier(0.4, 0, 0.2, 1), padding 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
               }}
             >
-              {/* Background effects */}
-              <div
-                className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent transition-opacity duration-150"
-                style={{ opacity: micState === "hover" ? 0.8 : 0 }}
-              ></div>
-              <div
-                className="absolute inset-0 transition-colors duration-150"
-                style={{
-                  backgroundColor: micState === "hover" ? "rgba(0,0,0,0.1)" : "transparent",
-                }}
-              ></div>
+              {isExpanded ? (
+                <>
+                  {/* Cancel — charcoal circle, white X */}
+                  <button
+                    aria-label={t("app.buttons.cancelRecording")}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      cancelRecording();
+                    }}
+                    className="flex items-center justify-center rounded-full shrink-0"
+                    style={{ width: 26, height: 26, backgroundColor: "#48484a" }}
+                  >
+                    <X size={13} strokeWidth={2.75} color="#ffffff" />
+                  </button>
 
-              {/* Dynamic content based on state */}
-              {micState === "idle" || micState === "hover" ? (
-                <SoundWaveIcon size={micState === "idle" ? 12 : 14} />
-              ) : micState === "recording" ? (
-                <LoadingDots />
-              ) : micState === "processing" ? (
-                <VoiceWaveIndicator isListening={true} />
-              ) : micState === "unavailable" ? (
-                <span className="text-white text-base font-bold">!</span>
-              ) : null}
+                  {/* Live waveform dots */}
+                  <div className="px-1" style={{ minWidth: 76 }}>
+                    {micState === "unavailable" ? (
+                      <span className="block text-center text-white text-[13px] font-semibold">
+                        !
+                      </span>
+                    ) : (
+                      <DotWaveform isListening dotCount={11} />
+                    )}
+                  </div>
 
-              {/* State indicator ring for recording */}
-              {micState === "recording" && (
-                <div className="absolute inset-0 rounded-full border-2 border-primary/50 animate-pulse"></div>
+                  {/* Confirm — white circle, dark check */}
+                  <button
+                    aria-label={t("app.commandMenu.stopListening")}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleListening();
+                    }}
+                    className="flex items-center justify-center rounded-full shrink-0"
+                    style={{ width: 26, height: 26, backgroundColor: "#ffffff" }}
+                  >
+                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                      <path
+                        d="M2 6.2 L4.8 9 L10 3.4"
+                        stroke="#1a1a1a"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </button>
+                </>
+              ) : isBusy ? (
+                <>
+                  <DotWaveform isListening={false} dotCount={10} />
+                  <ProcessingSpinner size={15} />
+                </>
+              ) : (
+                <SoundWaveIcon size={micState === "hover" ? 13 : 11} />
               )}
-              {micState === "unavailable" && (
-                <div className="absolute inset-0 rounded-full border-2 border-amber-200/70 animate-pulse"></div>
-              )}
-
-              {/* State indicator ring for processing */}
-              {micState === "processing" && (
-                <div className="absolute inset-0 rounded-full border-2 border-primary/30 opacity-50"></div>
-              )}
-            </button>
+            </div>
           </Tooltip>
           {isCommandMenuOpen && (
             <div

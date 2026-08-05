@@ -976,7 +976,7 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
             }
           />
         </div>
-        <main className="flex-1 flex flex-col overflow-hidden">
+        <main className="flex-1 flex flex-col overflow-hidden bg-background dark:bg-transparent">
           <div
             className="flex items-center justify-between w-full h-10 shrink-0"
             style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
@@ -1004,7 +1004,8 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
               </div>
             )}
           </div>
-          <div className="flex-1 overflow-y-auto pt-1">
+          {/* Inset white content card over the cream window */}
+          <div className="flex-1 overflow-y-auto pt-4 mr-2 mb-2 ml-0 rounded-xl bg-card shadow-[0_1px_3px_rgba(0,0,0,0.05)] border border-border-subtle dark:bg-transparent dark:border-none dark:shadow-none dark:rounded-none dark:mr-0 dark:mb-0 dark:pt-1">
             {usage?.isPastDue && activeView === "home" && (
               <div className="max-w-3xl mx-auto w-full mb-3">
                 <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 p-3">

@@ -299,8 +299,8 @@ export default function HistoryView({
               <div className="group">
                 {groupedHistory.map((group, index) => (
                   <div key={group.label} className={index > 0 ? "mt-4" : ""}>
-                    <div className="sticky -top-1 z-10 -mx-4 px-5 pt-2 pb-2 bg-background flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-muted-foreground dark:text-muted-foreground uppercase tracking-wide">
+                    <div className="sticky -top-1 z-10 -mx-4 px-5 pt-2 pb-2 bg-card dark:bg-background flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-muted-foreground dark:text-muted-foreground uppercase tracking-[0.08em]">
                         {group.label}
                       </span>
                       {index === 0 && (
@@ -316,7 +316,7 @@ export default function HistoryView({
                         </div>
                       )}
                     </div>
-                    <div className="space-y-1.5 relative z-0">
+                    <div className="relative z-0 rounded-lg border border-border-subtle dark:border-border/40 bg-card dark:bg-transparent divide-y divide-border-subtle dark:divide-border/40 overflow-hidden">
                       {group.items.map((item) => (
                         <TranscriptionItem
                           key={item.id}

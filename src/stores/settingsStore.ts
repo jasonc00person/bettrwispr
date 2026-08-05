@@ -1050,9 +1050,9 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   selectedMicDeviceLabel: readString("selectedMicDeviceLabel", ""),
 
   theme: (() => {
-    const v = readString("theme", "auto");
+    const v = readString("theme", "light");
     if (v === "light" || v === "dark" || v === "auto") return v;
-    return "auto" as const;
+    return "light" as const;
   })(),
   cloudBackupEnabled: readBoolean("cloudBackupEnabled", false),
   telemetryEnabled: readBoolean("telemetryEnabled", false),

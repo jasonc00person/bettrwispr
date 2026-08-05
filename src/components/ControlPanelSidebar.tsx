@@ -95,11 +95,26 @@ export default function ControlPanelSidebar({
   ];
 
   return (
-    <div className="w-48 h-full shrink-0 border-r border-border/15 dark:border-white/6 flex flex-col bg-surface-1/60 dark:bg-surface-1">
+    <div className="w-48 h-full shrink-0 flex flex-col bg-background dark:bg-surface-1 dark:border-r dark:border-white/6">
       <div
         className="w-full h-10 shrink-0"
         style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
       />
+
+      {/* Wordmark row */}
+      <div className="flex items-center gap-1.5 px-4 pt-1 pb-3">
+        <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true">
+          <g fill="currentColor" className="text-foreground">
+            <rect x="0" y="4" width="2.4" height="6" rx="1.2" />
+            <rect x="3.9" y="1" width="2.4" height="12" rx="1.2" />
+            <rect x="7.8" y="5.5" width="2.4" height="3" rx="1.2" />
+            <rect x="11.7" y="2.5" width="2.4" height="9" rx="1.2" />
+          </g>
+        </svg>
+        <span className="text-[15px] font-semibold text-foreground tracking-tight">
+          BettrWispr
+        </span>
+      </div>
 
       {onOpenSearch && (
         <div className="px-2 pt-2 pb-1">
@@ -133,11 +148,11 @@ export default function ControlPanelSidebar({
               key={item.id}
               onClick={() => onViewChange(item.id)}
               className={cn(
-                "group relative flex items-center gap-2.5 w-full h-8 px-2.5 rounded-md outline-none transition-colors duration-150 text-left",
+                "group relative flex items-center gap-2.5 w-full h-[30px] px-2.5 rounded-md outline-none transition-colors duration-150 text-left",
                 "focus-visible:ring-1 focus-visible:ring-primary/30",
                 isActive
-                  ? "bg-primary/8 dark:bg-primary/10"
-                  : "hover:bg-foreground/4 dark:hover:bg-white/4 active:bg-foreground/6"
+                  ? "bg-surface-3 dark:bg-primary/10"
+                  : "hover:bg-surface-1 dark:hover:bg-white/4 active:bg-surface-3/70"
               )}
             >
               <Icon
@@ -145,13 +160,13 @@ export default function ControlPanelSidebar({
                 className={cn(
                   "shrink-0 transition-colors duration-150",
                   isActive
-                    ? "text-primary"
-                    : "text-foreground/60 group-hover:text-foreground/75 dark:text-foreground/55 dark:group-hover:text-foreground/70"
+                    ? "text-foreground"
+                    : "text-foreground/60 group-hover:text-foreground/80 dark:text-foreground/55 dark:group-hover:text-foreground/70"
                 )}
               />
               <span
                 className={cn(
-                  "text-xs transition-colors duration-150",
+                  "text-[13px] transition-colors duration-150",
                   isActive
                     ? "text-foreground font-medium"
                     : "text-foreground/80 group-hover:text-foreground dark:text-foreground/75 dark:group-hover:text-foreground/90"
