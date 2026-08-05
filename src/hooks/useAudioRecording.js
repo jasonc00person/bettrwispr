@@ -21,7 +21,9 @@ export const useAudioRecording = (toast, options = {}) => {
   const stopLockRef = useRef(false);
   const wasRecordingRef = useRef(false);
   const wasMicUnavailableRef = useRef(false);
-  const { onToggle } = options;
+  const { onToggle, onAudioLevel } = options;
+  const onAudioLevelRef = useRef(onAudioLevel);
+  onAudioLevelRef.current = onAudioLevel;
 
   const performStartRecording = useCallback(
     async ({ voiceAgentRequested = false, translationRequested = false } = {}) => {
@@ -246,6 +248,9 @@ export const useAudioRecording = (toast, options = {}) => {
               : t("hooks.audioRecording.translationFallback.failedDescription"),
           variant: "default",
         });
+      },
+      onAudioLevel: (level) => {
+        onAudioLevelRef.current?.(level);
       },
     });
 

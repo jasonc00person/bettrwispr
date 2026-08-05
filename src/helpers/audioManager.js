@@ -273,6 +273,7 @@ class AudioManager {
     this.onError = null;
     this.onTranscriptionComplete = null;
     this.onPartialTranscript = null;
+    this.onAudioLevel = null;
     this.micCaptureStatus = "inactive";
     this.cachedApiKey = null;
     this.cachedApiKeyProvider = null;
@@ -468,6 +469,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
     onPartialTranscript,
     onStreamingCommit,
     onTranslationFallback,
+    onAudioLevel,
   }) {
     this.onStateChange = onStateChange;
     this.onError = onError;
@@ -475,6 +477,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
     this.onPartialTranscript = onPartialTranscript;
     this.onStreamingCommit = onStreamingCommit;
     this.onTranslationFallback = onTranslationFallback;
+    this.onAudioLevel = onAudioLevel;
   }
 
   // Fail-open: translation degraded/failed but raw text is still pasted. Surface why.
@@ -815,7 +818,13 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
       }
 
       try {
-        this._silenceCtx = new AudioContext();
+        // Analysis-only context: sinkId "none" never binds the output device,
+        // so it cannot hang on a wedged output and reliably reaches "running".
+        try {
+          this._silenceCtx = new AudioContext({ sinkId: { type: "none" } });
+        } catch {
+          this._silenceCtx = new AudioContext();
+        }
         if (this._silenceCtx.state === "suspended") {
           // Not awaited — resume() can hang when the output device is wedged.
           this._silenceCtx.resume().catch(() => {});
@@ -828,7 +837,11 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
         const dataArray = new Uint8Array(this._silenceAnalyser.fftSize);
         this._silenceInterval = setInterval(() => {
           // A stalled context reads flat silence; recording no windows fails the gate open.
-          if (this._silenceCtx?.state !== "running") return;
+          if (this._silenceCtx?.state !== "running") {
+            // Keep nudging — the first resume() can be swallowed by autoplay policy.
+            this._silenceCtx?.resume?.().catch(() => {});
+            return;
+          }
           this._silenceAnalyser.getByteTimeDomainData(dataArray);
           let sum = 0;
           let peak = 0;
@@ -840,6 +853,7 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
           }
           const rms = Math.sqrt(sum / dataArray.length);
           recordLocalSpeechWindow(this._localSpeechGateState, rms, peak);
+          this.onAudioLevel?.(rms);
         }, 100);
       } catch (e) {
         logger.warn("Audio level gate setup failed, skipping", { error: e.message }, "audio");
@@ -3486,6 +3500,19 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
 
       this.streamingProcessor.port.onmessage = (event) => {
         if (!this.isStreaming) return;
+        // Derive a UI level from the PCM chunk (stride-sampled RMS) — the
+        // streaming path has no silence-gate analyser to piggyback on.
+        if (event.data instanceof ArrayBuffer && this.onAudioLevel) {
+          const pcm = new Int16Array(event.data);
+          let sum = 0;
+          let count = 0;
+          for (let i = 0; i < pcm.length; i += 8) {
+            const v = pcm[i] / 32768;
+            sum += v * v;
+            count++;
+          }
+          if (count > 0) this.onAudioLevel(Math.sqrt(sum / count));
+        }
         provider.send(event.data);
       };
 

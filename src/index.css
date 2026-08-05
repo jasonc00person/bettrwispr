@@ -455,17 +455,6 @@ a:hover {
   }
 }
 
-/* Dictation pill: dots stretch into bars while listening */
-@keyframes bw-wave {
-  0%,
-  100% {
-    height: 3px;
-  }
-  50% {
-    height: 12px;
-  }
-}
-
 /* Dictation pill: segmented processing spinner */
 @keyframes bw-spin {
   from {

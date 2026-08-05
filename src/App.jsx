@@ -26,20 +26,21 @@ const SoundWaveIcon = ({ size = 16 }) => {
   );
 };
 
-// Dot-row waveform: flat white dots at rest that stretch into bars while listening
-const DotWaveform = ({ isListening, dotCount = 10 }) => {
+// Dot-row waveform: flat white dots at rest that stretch into bars with voice.
+// Bar heights are driven imperatively via barsRef (scrolling amplitude buffer),
+// so level updates never re-render React.
+const DotWaveform = ({ barsRef, dotCount = 10 }) => {
   return (
     <div className="flex items-center justify-center gap-[3px]" style={{ height: 16 }}>
       {[...Array(dotCount)].map((_, i) => (
         <div
           key={i}
+          ref={barsRef ? (el) => (barsRef.current[i] = el) : undefined}
           className="bg-white rounded-full"
           style={{
             width: 3,
             height: 3,
-            animation: isListening
-              ? `bw-wave 0.9s ease-in-out ${(i % 5) * 0.12}s infinite`
-              : "none",
+            transition: "height 90ms ease-out",
           }}
         />
       ))}
@@ -229,6 +230,34 @@ export default function App() {
     setWindowInteractivity(false);
   }, [setWindowInteractivity]);
 
+  // Scrolling amplitude buffer for the waveform bars (newest sample rightmost).
+  const WAVE_BARS = 11;
+  const waveBarsRef = useRef([]);
+  const waveLevelsRef = useRef(new Array(WAVE_BARS).fill(0));
+
+  const applyWaveHeights = React.useCallback(() => {
+    const levels = waveLevelsRef.current;
+    for (let i = 0; i < WAVE_BARS; i++) {
+      const el = waveBarsRef.current[i];
+      if (!el) continue;
+      // Noise floor keeps true silence flat; sqrt lifts quiet speech so the
+      // bars stay lively at conversational mic levels.
+      const effective = Math.max(0, levels[i] - 0.008);
+      const h = 3 + Math.min(1, Math.sqrt(effective * 9)) * 11;
+      el.style.height = `${h}px`;
+    }
+  }, []);
+
+  const handleAudioLevel = React.useCallback(
+    (level) => {
+      const levels = waveLevelsRef.current;
+      levels.shift();
+      levels.push(level);
+      applyWaveHeights();
+    },
+    [applyWaveHeights]
+  );
+
   const {
     isRecording,
     isProcessing,
@@ -237,7 +266,14 @@ export default function App() {
     cancelRecording,
   } = useAudioRecording(toast, {
     onToggle: handleDictationToggle,
+    onAudioLevel: handleAudioLevel,
   });
+
+  // Flatten the bars whenever a recording ends or begins.
+  useEffect(() => {
+    waveLevelsRef.current = new Array(WAVE_BARS).fill(0);
+    applyWaveHeights();
+  }, [isRecording, applyWaveHeights]);
 
   // Sync auto-hide from main process — setState directly to avoid IPC echo
   useEffect(() => {
@@ -463,7 +499,7 @@ export default function App() {
                         !
                       </span>
                     ) : (
-                      <DotWaveform isListening dotCount={11} />
+                      <DotWaveform barsRef={waveBarsRef} dotCount={11} />
                     )}
                   </div>
 
@@ -491,7 +527,7 @@ export default function App() {
                 </>
               ) : isBusy ? (
                 <>
-                  <DotWaveform isListening={false} dotCount={10} />
+                  <DotWaveform dotCount={10} />
                   <ProcessingSpinner size={15} />
                 </>
               ) : (
