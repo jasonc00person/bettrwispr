@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "./lib/utils";
 import SupportDropdown from "./ui/SupportDropdown";
 import { getCachedPlatform } from "../utils/platform";
+import { CLOUD_ENABLED } from "../lib/auth";
 
 const platform = getCachedPlatform();
 
@@ -71,8 +72,9 @@ export default function ControlPanelSidebar({
     () => localStorage.getItem("upgradeProDismissed") === "true"
   );
 
-  const showLimitBanner = authLoaded && isSignedIn && !isProUser && isOverLimit;
+  const showLimitBanner = CLOUD_ENABLED && authLoaded && isSignedIn && !isProUser && isOverLimit;
   const showUpgradeBanner =
+    CLOUD_ENABLED &&
     !showLimitBanner &&
     authLoaded &&
     (!isSignedIn || usageLoaded !== false) &&

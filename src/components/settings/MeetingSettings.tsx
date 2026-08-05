@@ -9,6 +9,7 @@ import TranscriptionModelPicker from "../TranscriptionModelPicker";
 import SelfHostedPanel from "../SelfHostedPanel";
 import type { InferenceMode } from "../../types/electron";
 import { useStartOnboarding } from "../../hooks/useStartOnboarding";
+import { CLOUD_ENABLED } from "../../config/constants";
 
 export function MeetingSpeakerDetectionRow() {
   const { t } = useTranslation();
@@ -53,7 +54,7 @@ export function MeetingTranscriptionPanel() {
     setMeetingRemoteTranscriptionUrl,
   } = useSettingsStore();
 
-  const transcriptionModes: InferenceModeOption[] = [
+  const transcriptionModes: InferenceModeOption[] = ([
     {
       id: "openwhispr",
       label: t("settingsPage.transcription.modes.openwhispr"),
@@ -80,7 +81,7 @@ export function MeetingTranscriptionPanel() {
       description: t("settingsPage.transcription.modes.selfHostedDesc"),
       icon: <Network className="w-4 h-4" />,
     },
-  ];
+  ] as InferenceModeOption[]).filter((mode) => CLOUD_ENABLED || mode.id !== "openwhispr");
 
   const handleTranscriptionModeSelect = (mode: InferenceMode) => {
     if (mode === "openwhispr" && !isSignedIn) {

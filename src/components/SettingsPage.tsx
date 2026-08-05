@@ -112,6 +112,7 @@ import WorkspaceSection from "./settings/WorkspaceSection";
 import WorkspaceBillingOverview from "./settings/WorkspaceBillingOverview";
 import ProfileSection from "./settings/ProfileSection";
 import { formatAmount } from "../utils/formatAmount";
+import { CLOUD_ENABLED } from "../config/constants";
 
 export type SettingsSectionType =
   | "account"
@@ -269,7 +270,7 @@ function TranscriptionSection({
 }: TranscriptionSectionProps) {
   const { t } = useTranslation();
 
-  const transcriptionModes: InferenceModeOption[] = [
+  const transcriptionModes: InferenceModeOption[] = ([
     {
       id: "openwhispr",
       label: t("settingsPage.transcription.modes.openwhispr"),
@@ -296,7 +297,7 @@ function TranscriptionSection({
       description: t("settingsPage.transcription.modes.selfHostedDesc"),
       icon: <Network className="w-4 h-4" />,
     },
-  ];
+  ] as InferenceModeOption[]).filter((mode) => CLOUD_ENABLED || mode.id !== "openwhispr");
 
   const handleTranscriptionModeSelect = (mode: InferenceMode) => {
     if (mode === "openwhispr" && !isSignedIn) {
@@ -3031,7 +3032,7 @@ export default function SettingsPage({
                           }),
                           desc: t("settingsPage.general.waylandPaste.guide.group.step2Desc", {
                             defaultValue:
-                              "Group changes only take effect after a new login session. Log out of your desktop and log back in, then reopen OpenWhispr.",
+                              "Group changes only take effect after a new login session. Log out of your desktop and log back in, then reopen BettrWispr.",
                           }),
                         },
                       ],

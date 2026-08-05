@@ -1,9 +1,9 @@
 {
-  "appId": "com.gizmolabs.openwhispr",
+  "appId": "com.bettrwispr.app",
   "afterPack": "scripts/afterPack.js",
-  "productName": "OpenWhispr",
+  "productName": "BettrWispr",
   "protocols": {
-    "name": "OpenWhispr Protocol",
+    "name": "BettrWispr Protocol",
     "schemes": ["openwhispr"]
   },
   "directories": {
@@ -149,7 +149,7 @@
     "hardenedRuntime": true,
     "entitlements": "resources/mac/entitlements.mac.plist",
     "entitlementsInherit": "resources/mac/entitlements.mac.plist",
-    "identity": "Gizmo Labs Inc. (T832773L2J)",
+    "identity": null,
     "notarize": true,
     "extraResources": [
       {
@@ -160,11 +160,11 @@
     "extendInfo": {
       "LSUIElement": false,
       "CFBundleIconName": "openwhispr",
-      "NSMicrophoneUsageDescription": "OpenWhispr uses the microphone to capture your voice for transcription.",
-      "NSAudioCaptureUsageDescription": "OpenWhispr uses system audio to capture other participants' audio from calls and meetings.",
-      "NSAccessibilityUsageDescription": "OpenWhispr needs accessibility permissions to paste transcribed text into other applications.",
-      "NSCalendarsUsageDescription": "OpenWhispr reads your calendar to detect upcoming meetings and link meeting notes to events.",
-      "NSCalendarsFullAccessUsageDescription": "OpenWhispr reads your calendar to detect upcoming meetings and link meeting notes to events."
+      "NSMicrophoneUsageDescription": "BettrWispr uses the microphone to capture your voice for transcription.",
+      "NSAudioCaptureUsageDescription": "BettrWispr uses system audio to capture other participants' audio from calls and meetings.",
+      "NSAccessibilityUsageDescription": "BettrWispr needs accessibility permissions to paste transcribed text into other applications.",
+      "NSCalendarsUsageDescription": "BettrWispr reads your calendar to detect upcoming meetings and link meeting notes to events.",
+      "NSCalendarsFullAccessUsageDescription": "BettrWispr reads your calendar to detect upcoming meetings and link meeting notes to events."
     }
   },
   "win": {
@@ -257,18 +257,12 @@
     "include": "resources/nsis/installer.nsh"
   },
   "dmg": {
-    "title": "OpenWhispr",
+    "title": "BettrWispr",
     "icon": "src/assets/icon.icns",
     "window": {
       "width": 540,
       "height": 380
     }
   },
-  "publish": {
-    "provider": "github",
-    "owner": "OpenWhispr",
-    "repo": "openwhispr",
-    "private": false,
-    "releaseType": "draft"
-  }
+  "publish": null
 }

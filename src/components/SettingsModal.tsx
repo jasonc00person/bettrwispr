@@ -7,13 +7,13 @@ import {
   UserCircle,
   Wrench,
   Keyboard,
-  CreditCard,
   Shield,
   Users,
 } from "lucide-react";
 import SidebarModal, { type SidebarItem } from "./ui/SidebarModal";
 import SettingsPage, { SettingsSectionType } from "./SettingsPage";
 import { useAuth } from "../hooks/useAuth";
+import { CLOUD_ENABLED } from "../config/constants";
 
 export type { SettingsSectionType };
 
@@ -62,13 +62,6 @@ export default function SettingsModal({ open, onOpenChange, initialSection }: Se
         label: t("settingsModal.sections.account.label"),
         icon: UserCircle,
         description: t("settingsModal.sections.account.description"),
-        group: t("settingsModal.groups.account"),
-      },
-      {
-        id: "plansBilling",
-        label: t("settingsModal.sections.plansBilling.label"),
-        icon: CreditCard,
-        description: t("settingsModal.sections.plansBilling.description"),
         group: t("settingsModal.groups.account"),
       },
       {
@@ -121,11 +114,15 @@ export default function SettingsModal({ open, onOpenChange, initialSection }: Se
         group: t("settingsModal.groups.system"),
       },
     ];
-    return isSignedIn ? items : items.filter((item) => item.id !== "workspace");
+    const hidden = new Set<SettingsSectionType>();
+    if (!isSignedIn) hidden.add("workspace");
+    // No cloud backend means no account to manage.
+    if (!CLOUD_ENABLED) hidden.add("account");
+    return items.filter((item) => !hidden.has(item.id));
   }, [t, isSignedIn]);
 
   const resolveSection = (section: string | undefined): SettingsSectionType => {
-    if (!section) return "account";
+    if (!section) return CLOUD_ENABLED ? "account" : "general";
     return (SECTION_ALIASES[section] ?? section) as SettingsSectionType;
   };
 

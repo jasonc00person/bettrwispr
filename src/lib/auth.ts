@@ -1,6 +1,6 @@
 import { createAuthClient } from "better-auth/react";
 import { ssoClient } from "@better-auth/sso/client";
-import { OPENWHISPR_API_URL } from "../config/constants";
+import { AUTH_URL, CLOUD_ENABLED, OPENWHISPR_API_URL } from "../config/constants";
 import { openExternalLink } from "../utils/externalLinks";
 import {
   authContextFetch,
@@ -11,23 +11,33 @@ import {
   prepareAuthRequest,
 } from "./authRequestContext";
 
-export const AUTH_URL = import.meta.env.VITE_AUTH_URL || "https://auth.openwhispr.com";
-export const authClient = createAuthClient({
-  baseURL: AUTH_URL,
-  plugins: [ssoClient()],
-  fetchOptions: {
-    credentials: "omit",
-    customFetchImpl: authContextFetch,
-    headers: { "x-openwhispr-source": "desktop" },
-    onRequest: prepareAuthRequest,
-    onResponse: handleAuthRequestResponse,
-    onSuccess: handleAuthRequestSuccess,
-    onError: handleAuthRequestError,
-  },
-});
+// Cloud accounts are opt-in: with no VITE_AUTH_URL configured there is no auth
+// client, so the app never reaches an auth backend and useAuth falls back to a
+// static signed-out session.
+export { AUTH_URL, CLOUD_ENABLED };
+
+const buildAuthClient = () =>
+  createAuthClient({
+    baseURL: AUTH_URL,
+    plugins: [ssoClient()],
+    fetchOptions: {
+      credentials: "omit",
+      customFetchImpl: authContextFetch,
+      headers: { "x-bettrwispr-source": "desktop" },
+      onRequest: prepareAuthRequest,
+      onResponse: handleAuthRequestResponse,
+      onSuccess: handleAuthRequestSuccess,
+      onError: handleAuthRequestError,
+    },
+  });
+
+export const authClient: ReturnType<typeof buildAuthClient> | null = CLOUD_ENABLED
+  ? buildAuthClient()
+  : null;
 
 let authRefetchTimer: ReturnType<typeof setTimeout> | null = null;
 window.electronAPI?.onAuthTokenStateChanged?.((state) => {
+  if (!authClient) return;
   observeAuthTokenStateEvent(state);
   // Main broadcasts a successful compare-and-set rotation before the IPC
   // invocation resolves. Deferring avoids aborting the exact session request

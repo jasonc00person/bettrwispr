@@ -7,6 +7,7 @@ import type { InferenceModeOption } from "../ui/SettingsSection";
 import TranscriptionModelPicker from "../TranscriptionModelPicker";
 import type { InferenceMode } from "../../types/electron";
 import { useStartOnboarding } from "../../hooks/useStartOnboarding";
+import { CLOUD_ENABLED } from "../../config/constants";
 
 export function UploadTranscriptionPanel() {
   const { t } = useTranslation();
@@ -32,7 +33,7 @@ export function UploadTranscriptionPanel() {
     setUploadCloudTranscriptionMode,
   } = useSettingsStore();
 
-  const transcriptionModes: InferenceModeOption[] = [
+  const transcriptionModes: InferenceModeOption[] = ([
     {
       id: "openwhispr",
       label: t("settingsPage.transcription.modes.openwhispr"),
@@ -53,7 +54,7 @@ export function UploadTranscriptionPanel() {
       description: t("settingsPage.transcription.modes.localDesc"),
       icon: <Cpu className="w-4 h-4" />,
     },
-  ];
+  ] as InferenceModeOption[]).filter((mode) => CLOUD_ENABLED || mode.id !== "openwhispr");
 
   const handleTranscriptionModeSelect = (mode: InferenceMode) => {
     if (mode === "openwhispr" && !isSignedIn) {

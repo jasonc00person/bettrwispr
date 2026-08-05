@@ -21,6 +21,7 @@ import {
   getCloudModel,
   getLocalModel,
 } from "../../models/ModelRegistry";
+import { CLOUD_ENABLED } from "../../config/constants";
 
 function isProviderValidForMode(provider: string, mode: InferenceMode): boolean {
   switch (mode) {
@@ -65,7 +66,7 @@ export default function InferenceConfigEditor({ scope, onModeChange }: Inference
   const isSignedIn = useSettingsStore((s) => s.isSignedIn);
 
   const prefix = MODE_LABEL_PREFIX[scope];
-  const modes: InferenceModeOption[] = [
+  const modes: InferenceModeOption[] = ([
     {
       id: "openwhispr",
       label: t(`${prefix}.openwhispr`),
@@ -98,7 +99,7 @@ export default function InferenceConfigEditor({ scope, onModeChange }: Inference
       description: t(`${prefix}.enterpriseDesc`),
       icon: <Building2 className="w-4 h-4" />,
     },
-  ];
+  ] as InferenceModeOption[]).filter((mode) => CLOUD_ENABLED || mode.id !== "openwhispr");
 
   const setField = useCallback(
     <K extends keyof Omit<typeof config, "scope">>(field: K) =>

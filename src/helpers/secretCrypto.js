@@ -4,7 +4,8 @@ const path = require("path");
 const { app, safeStorage } = require("electron");
 const debugLogger = require("./debugLogger");
 
-const SERVICE = "OpenWhispr";
+const SERVICE = "BettrWispr";
+const LEGACY_SERVICE = "OpenWhispr";
 const ACCOUNT = "secrets-master-key";
 const ALGO = "aes-256-gcm";
 const IV_LEN = 12;
@@ -62,6 +63,14 @@ function _initKeychain() {
     try {
       stored = entry.getPassword();
     } catch {}
+    if (!stored) {
+      // Installs from before the rename keep the master key under the old
+      // service name; adopt it so existing stored secrets stay decryptable.
+      try {
+        stored = new Entry(LEGACY_SERVICE, ACCOUNT).getPassword();
+        if (stored) entry.setPassword(stored);
+      } catch {}
+    }
     if (stored) {
       const key = Buffer.from(stored, "base64");
       if (key.length !== KEY_LEN) throw new Error("stored key length invalid");

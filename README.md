@@ -1,42 +1,69 @@
 <p align="center">
-  <img src="src/assets/logo.svg" alt="OpenWhispr" width="120" />
+  <img src="src/assets/logo.svg" alt="BettrWispr" width="120" />
 </p>
 
-<h1 align="center">OpenWhispr</h1>
+<h1 align="center">BettrWispr</h1>
 
 <p align="center">
-  <a href="https://github.com/OpenWhispr/openwhispr/blob/main/LICENSE"><img src="https://img.shields.io/github/license/OpenWhispr/openwhispr?style=flat" alt="License" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat" alt="License" /></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey?style=flat" alt="Platform" />
-  <a href="https://github.com/OpenWhispr/openwhispr/releases/latest"><img src="https://img.shields.io/github/v/release/OpenWhispr/openwhispr?style=flat&sort=semver" alt="GitHub release" /></a>
-  <a href="https://github.com/OpenWhispr/openwhispr/releases"><img src="https://img.shields.io/github/downloads/OpenWhispr/openwhispr/total?style=flat&color=blue" alt="Downloads" /></a>
-  <a href="https://github.com/OpenWhispr/openwhispr/stargazers"><img src="https://img.shields.io/github/stars/OpenWhispr/openwhispr?style=flat" alt="GitHub stars" /></a>
+  <img src="https://img.shields.io/badge/node-24-brightgreen?style=flat" alt="Node 24" />
 </p>
 
 <p align="center">
-  The open-source and free alternative to WisprFlow and Granola.<br/>
-  Privacy-first voice-to-text dictation with AI agents, meeting transcription, and notes. Cross-platform for macOS, Windows, and Linux.
-</p>
-
-<p align="center">
-  <a href="https://openwhispr.com">Website</a> &middot;
-  <a href="https://docs.openwhispr.com">Docs</a> &middot;
-  <a href="https://github.com/OpenWhispr/openwhispr/releases/latest">Download</a> &middot;
-  <a href="https://docs.openwhispr.com/api/overview">API</a> &middot;
-  <a href="https://github.com/OpenWhispr/openwhispr/blob/main/CHANGELOG.md">Changelog</a>
+  Privacy-first voice-to-text dictation with AI agents, meeting transcription, and notes.<br/>
+  Cross-platform for macOS, Windows, and Linux.
 </p>
 
 ---
 
-OpenWhispr turns your voice into text, notes, and actions from your desktop. Press a hotkey, speak, and your words appear at your cursor. Choose between fully private offline transcription with local speech-to-text engines like Whisper and NVIDIA Parakeet — where your audio never leaves your device — or cloud processing for speed. No data collection, no telemetry, fully open source.
+BettrWispr turns your voice into text, notes, and actions from your desktop. Press a hotkey, speak, and your words appear at your cursor. Transcription runs fully offline through local speech-to-text engines like Whisper and NVIDIA Parakeet, so your audio never leaves your device, or through cloud providers when you want the speed. No data collection, no telemetry.
 
-## Download
+## About this fork
 
-| Platform              | Download                                                                                                                                                                                                                                                                                  |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| macOS (Apple Silicon) | [`.dmg`](https://github.com/OpenWhispr/openwhispr/releases/latest)                                                                                                                                                                                                                        |
-| macOS (Intel)         | [`.dmg`](https://github.com/OpenWhispr/openwhispr/releases/latest)                                                                                                                                                                                                                        |
-| Windows               | [`.exe`](https://github.com/OpenWhispr/openwhispr/releases/latest)                                                                                                                                                                                                                        |
-| Linux                 | [`.AppImage`](https://github.com/OpenWhispr/openwhispr/releases/latest) / [`.deb`](https://github.com/OpenWhispr/openwhispr/releases/latest) / [`.rpm`](https://github.com/OpenWhispr/openwhispr/releases/latest) / [`.tar.gz`](https://github.com/OpenWhispr/openwhispr/releases/latest) |
+BettrWispr is a fork of [OpenWhispr](https://github.com/OpenWhispr/openwhispr), MIT licensed and used with thanks. This fork is built to be run from source and customized, so it differs from upstream in a few ways that matter if you are building on top of it:
+
+- **Cloud accounts are opt-in and off by default.** `VITE_AUTH_URL` is empty, so no auth client is constructed and no account network calls are made. Set it at build time to turn the account flow, cloud sync, and team spaces back on. Nothing was deleted.
+- **The auto-updater is disabled.** Builds do not phone home or check a release feed.
+- **Code signing is manual.** `electron-builder.json` publishes nowhere and sets no signing identity, so builds are unsigned unless you sign them yourself.
+
+There are no prebuilt releases here. Build it yourself with the steps below.
+
+## Build from source
+
+Requires **Node.js 24** (see `.nvmrc`). Other major versions produce an incompatible `package-lock.json` and can break `better-sqlite3`.
+
+```bash
+git clone https://github.com/jasonc00person/bettrwispr.git
+cd bettrwispr
+nvm use
+npm install
+npm run dev
+```
+
+`npm run dev` starts the Vite renderer and Electron together with hot reload.
+
+To produce a distributable app:
+
+```bash
+npm run build:mac
+```
+
+Use `build:win` or `build:linux` on those platforms. The matching `prebuild` hook runs first and downloads the sidecar binaries the app needs (whisper.cpp, llama.cpp server, sherpa-onnx, Qdrant, yt-dlp, and the diarization and embedding models). Those downloads are cached and skipped when the hashes already match, so repeat builds work offline.
+
+For an unsigned local build that skips packaging, use `npm run pack`.
+
+### macOS signing note
+
+On macOS, features that need Accessibility or Input Monitoring (global hotkeys, auto-paste) are tied to the app's code signature. Ad-hoc signing with `codesign -s -` gives every rebuild a new hash, which silently invalidates the permission grant while System Settings still shows it enabled. Sign with a stable identity instead, then restart the app after any permission change: the event tap is created once at launch and is not retried.
+
+## Verify your changes
+
+```bash
+npm run quality-check   # lint, formatting, and TypeScript
+npm test                # node --test suite
+npm run i18n:check      # locale key and placeholder consistency
+```
 
 ## Features
 
@@ -46,76 +73,51 @@ OpenWhispr turns your voice into text, notes, and actions from your desktop. Pre
 - **Voice agent hotkey** — dedicated hotkey that sends your dictation straight to your AI agent as a command, no wake word needed and no cleanup pass
 - **Meeting transcription** — auto-detect Zoom, Teams, and FaceTime calls with live speaker diarization, voice fingerprinting, and Google Calendar integration
 - **Local speaker diarization** — on-device speaker labelling with voice fingerprint recognition across meetings, no cloud required
-- **Notes** — create, organize, and search notes with folders, semantic search, cloud sync, and AI actions
-- **Team spaces & sharing** — share notes on the web with link, domain, or invite-only visibility, and collaborate in team spaces with roles, invitations, and server-enforced membership
+- **Notes** — create, organize, and search notes with folders and local semantic search
 - **Audio import** — transcribe existing audio and video: drag in files, batch-upload, or paste a YouTube/audio URL, with optional speaker detection
-- **Local or cloud — your choice** — all core features (transcription, AI reasoning, speaker diarization, semantic search) work with local models or cloud providers — including GPU-accelerated local Whisper on Metal, CUDA, and Vulkan (AMD/Intel)
-- **Public API & MCP** — manage notes and transcriptions programmatically or connect your AI assistant via the [MCP server](https://docs.openwhispr.com/integrations/mcp)
+- **Local or cloud, your choice** — transcription, AI reasoning, speaker diarization, and semantic search all work with local models or cloud providers, including GPU-accelerated local Whisper on Metal, CUDA, and Vulkan (AMD/Intel)
 
-## Quick start
+Notes sync, team spaces, and web sharing are part of the cloud account layer and stay inactive until you set `VITE_AUTH_URL`. Everything else in the list runs with no account.
 
-```bash
-git clone https://github.com/OpenWhispr/openwhispr.git
-cd openwhispr
-npm install
-npm run dev
-```
+## Configuration
 
-Requires Node.js 24+. See the [full documentation](https://docs.openwhispr.com/quickstart) for setup guides, platform-specific instructions, and build details.
+Copy `.env.example` to `.env` and fill in only what you need. API keys for the cloud AI providers can also be entered in the app's settings UI, where they are encrypted at rest with Electron `safeStorage` and written to your OS keychain rather than to disk in plaintext.
 
 ## Documentation
 
-Visit **[docs.openwhispr.com](https://docs.openwhispr.com)** for:
+In this repo:
 
-- [Getting started](https://docs.openwhispr.com/quickstart)
-- [Platform guides](https://docs.openwhispr.com/platform/macos) (macOS, Windows, Linux)
-- [API reference](https://docs.openwhispr.com/api/overview)
-- [MCP server setup](https://docs.openwhispr.com/integrations/mcp)
-- [Troubleshooting](https://docs.openwhispr.com/troubleshooting)
+- [LOCAL_WHISPER_SETUP.md](LOCAL_WHISPER_SETUP.md) for local transcription setup
+- [TROUBLESHOOTING.md](TROUBLESHOOTING.md) for common problems
+- [DEBUG.md](DEBUG.md) for debug logging
+- [docs/network-allowlist.md](docs/network-allowlist.md) for the outbound hosts the app contacts
+- [CLAUDE.md](CLAUDE.md) for a full architecture reference
+- [examples/custom-asr-shim/](examples/custom-asr-shim/) for wiring up a non-OpenAI-compatible ASR API
 
-Repo examples:
-
-- [Custom ASR shim](examples/custom-asr-shim/) for Self-Hosted transcription against non-OpenAI-compatible ASR APIs
+Upstream's hosted documentation at [docs.openwhispr.com](https://docs.openwhispr.com) still covers most shared behavior, with the fork differences noted above.
 
 ## Tech stack
 
-React 19, TypeScript, Tailwind CSS v4, Electron 41, better-sqlite3, whisper.cpp, sherpa-onnx, shadcn/ui
-
-## Star History
-
-[![Star History Chart](https://api.star-history.com/svg?repos=OpenWhispr/openwhispr&type=date&legend=top-left)](https://www.star-history.com/#OpenWhispr/openwhispr&type=date&legend=top-left)
-
-## Sponsors
-
-<p align="center">
-  <a href="https://console.neon.tech/app/?promo=openwhispr">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://neon.com/brand/neon-logo-dark-color.svg">
-      <source media="(prefers-color-scheme: light)" srcset="https://neon.com/brand/neon-logo-light-color.svg">
-      <img width="250" alt="Neon" src="https://neon.com/brand/neon-logo-light-color.svg">
-    </picture>
-  </a>
-</p>
-
-<p align="center"><a href="https://console.neon.tech/app/?promo=openwhispr">Neon</a> is the serverless Postgres platform powering OpenWhispr Cloud.</p>
+React 19, TypeScript, Tailwind CSS v4, Electron 41, better-sqlite3, whisper.cpp, sherpa-onnx, Qdrant, shadcn/ui
 
 ## Contributing
 
-We welcome contributions. Fork the repo, create a feature branch, and open a pull request. See the [contributing guide](https://docs.openwhispr.com/contributing) for development setup and guidelines.
+Issues and pull requests are welcome. See the [contributing guide](.github/CONTRIBUTING.md) for development setup and guidelines.
 
 ## License
 
-[MIT](LICENSE) — free for personal and commercial use.
+[MIT](LICENSE). Copyright (c) 2024 OpenWhispr Team, per the upstream project this fork is derived from.
 
 ## Acknowledgments
 
+- **[OpenWhispr](https://github.com/OpenWhispr/openwhispr)** — the upstream project this fork is built on
 - **[OpenAI Whisper](https://github.com/openai/whisper)** — speech recognition model powering local and cloud transcription
 - **[whisper.cpp](https://github.com/ggerganov/whisper.cpp)** — high-performance C++ implementation for local processing
 - **[NVIDIA Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)** — fast multilingual ASR model
 - **[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)** — cross-platform ONNX runtime for Parakeet inference
 - **[Hugging Face](https://huggingface.co/)** — model hub hosting Whisper, Parakeet, and embedding model weights
 - **[llama.cpp](https://github.com/ggerganov/llama.cpp)** — local LLM inference for AI text processing
+- **[Qdrant](https://qdrant.tech/)** — vector database powering local semantic search
 - **[Electron](https://www.electronjs.org/)** — cross-platform desktop framework
 - **[React](https://react.dev/)** — UI component library
 - **[shadcn/ui](https://ui.shadcn.com/)** — accessible components built on Radix primitives
-- **[Neon](https://console.neon.tech/app/?promo=openwhispr)** — serverless Postgres powering OpenWhispr Cloud

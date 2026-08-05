@@ -163,8 +163,14 @@ export const CACHE_CONFIG = {
   PASTE_DELAY_MS: 50, // Delay before paste simulation to allow clipboard to settle
 } as const;
 
-// OpenWhispr Cloud API
+// BettrWispr Cloud API
 export const OPENWHISPR_API_URL = (env.VITE_OPENWHISPR_API_URL as string) || "";
+
+// Cloud accounts are opt-in. Without an auth backend configured this build is a
+// purely local app: no sign-in, no billing, no account UI, and the inference
+// modes default to running on this machine.
+export const AUTH_URL = (env.VITE_AUTH_URL as string) || "";
+export const CLOUD_ENABLED = AUTH_URL !== "";
 
 // Retry Configuration
 export const RETRY_CONFIG = {

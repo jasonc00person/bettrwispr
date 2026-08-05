@@ -1,5 +1,12 @@
 const { autoUpdater } = require("electron-updater");
 
+// This fork does not consume upstream OpenWhispr releases; new versions come
+// from rebuilding this repo. With no feed configured the updater never
+// contacts a release server. To run your own channel, set this to an
+// electron-updater publish config, e.g.
+// { provider: "github", owner: "<you>", repo: "<repo>", private: false }.
+const UPDATE_FEED = null;
+
 class UpdateManager {
   constructor() {
     this.updateAvailable = false;
@@ -22,16 +29,11 @@ class UpdateManager {
   }
 
   setupAutoUpdater() {
-    if (process.env.NODE_ENV === "development") {
+    if (!UPDATE_FEED || process.env.NODE_ENV === "development") {
       return;
     }
 
-    autoUpdater.setFeedURL({
-      provider: "github",
-      owner: "OpenWhispr",
-      repo: "openwhispr",
-      private: false,
-    });
+    autoUpdater.setFeedURL(UPDATE_FEED);
 
     // Use arch-specific update channel on macOS to prevent arm64/x64
     // from downloading mismatched artifacts. Both builds publish to the
@@ -163,6 +165,13 @@ class UpdateManager {
 
   async checkForUpdates() {
     try {
+      if (!UPDATE_FEED) {
+        return {
+          updateAvailable: false,
+          message: "This build updates by rebuilding from source",
+        };
+      }
+
       if (process.env.NODE_ENV === "development") {
         return {
           updateAvailable: false,
@@ -302,6 +311,10 @@ class UpdateManager {
   }
 
   checkForUpdatesOnStartup() {
+    if (!UPDATE_FEED) {
+      return;
+    }
+
     if (process.env.NODE_ENV !== "development") {
       setTimeout(() => {
         console.log("🔄 Checking for updates on startup...");

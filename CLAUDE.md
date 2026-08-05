@@ -1,10 +1,10 @@
-# OpenWhispr Technical Reference for AI Assistants
+# BettrWispr Technical Reference for AI Assistants
 
-This document provides comprehensive technical details about the OpenWhispr project architecture for AI assistants working on the codebase.
+This document provides comprehensive technical details about the BettrWispr project architecture for AI assistants working on the codebase.
 
 ## Project Overview
 
-OpenWhispr is an Electron-based desktop dictation application that uses whisper.cpp for speech-to-text transcription. It supports both local (privacy-focused) and cloud (OpenAI API) processing modes.
+BettrWispr is an Electron-based desktop dictation application that uses whisper.cpp for speech-to-text transcription. It supports both local (privacy-focused) and cloud (OpenAI API) processing modes.
 
 ## Architecture Overview
 
@@ -46,7 +46,7 @@ OpenWhispr is an Electron-based desktop dictation application that uses whisper.
 
 - **windows-key-listener.c**: C source for Windows low-level keyboard hook (Push-to-Talk)
 - **windows-mic-listener.c**: C source for WASAPI mic session monitor (event-driven mic detection)
-- **windows-system-audio-helper.c**: C source for WASAPI process-loopback system audio capture (meeting transcription). Excludes OpenWhispr's own process tree, so it hears every app on every output device. Requires Windows 10 2004+; falls back to Chromium display-media loopback when unavailable. Outputs 24 kHz mono s16le PCM on stdout, line-delimited JSON events on stderr (same protocol as linux-system-audio-helper)
+- **windows-system-audio-helper.c**: C source for WASAPI process-loopback system audio capture (meeting transcription). Excludes BettrWispr's own process tree, so it hears every app on every output device. Requires Windows 10 2004+; falls back to Chromium display-media loopback when unavailable. Outputs 24 kHz mono s16le PCM on stdout, line-delimited JSON events on stderr (same protocol as linux-system-audio-helper)
 - **macos-mic-listener.swift**: Swift source for CoreAudio mic property listener (event-driven mic detection)
 - **globe-listener.swift**: Swift source for macOS Globe/Fn key detection
 - **bin/**: Directory for compiled native binaries (whisper-cpp, nircmd, key/mic listeners)
@@ -490,7 +490,7 @@ Improve transcription accuracy for specific words, names, or technical terms:
 
 ### 14. GNOME Wayland Global Hotkeys
 
-On GNOME Wayland, Electron's `globalShortcut` API doesn't work due to Wayland's security model. OpenWhispr uses native GNOME shortcuts:
+On GNOME Wayland, Electron's `globalShortcut` API doesn't work due to Wayland's security model. BettrWispr uses native GNOME shortcuts:
 
 **Architecture**:
 
@@ -520,7 +520,7 @@ On GNOME Wayland, Electron's `globalShortcut` API doesn't work due to Wayland's 
 
 ### 15. Hyprland Wayland Global Hotkeys
 
-On Hyprland (wlroots Wayland compositor), Electron's `globalShortcut` API and the `GlobalShortcutsPortal` feature don't work reliably. OpenWhispr uses native Hyprland keybindings:
+On Hyprland (wlroots Wayland compositor), Electron's `globalShortcut` API and the `GlobalShortcutsPortal` feature don't work reliably. BettrWispr uses native Hyprland keybindings:
 
 **Architecture**:
 
@@ -651,7 +651,7 @@ const { t } = useTranslation();
 1. Every new UI string must have a translation key in `en/translation.json` and all other language files
 2. Use `useTranslation()` hook in components and hooks
 3. Keep `{{variable}}` interpolation syntax for dynamic values
-4. Do NOT translate: brand names (OpenWhispr, Pro), technical terms (Markdown, Signal ID), format names (MP3, WAV), AI system prompts
+4. Do NOT translate: brand names (BettrWispr, Pro), technical terms (Markdown, Signal ID), format names (MP3, WAV), AI system prompts
 5. Group keys by feature area (e.g., `notes.editor.*`, `referral.toasts.*`)
 
 ### Adding New Features
@@ -819,3 +819,17 @@ const { t } = useTranslation();
 - Cloud model selection
 - Batch transcription
 - Export formats beyond clipboard
+
+## Lab Notes (Jason's fork)
+
+- Build with `npm run build:mac`, NEVER `build:mac:arm64` (npm only runs the `prebuild:mac` binary-download hook for the exact script name; the arm64 variant silently ships without sherpa-onnx/whisper binaries).
+- Node 24 via nvm required (`.nvmrc` present); Homebrew Node 26 breaks better-sqlite3.
+- After every build: `codesign --force --deep --sign "OpenWhispr Dev" dist/mac-arm64/BettrWispr.app`, then copy to /Applications. "OpenWhispr Dev" is a 10-year self-signed cert in the login keychain (created 2026-08-03). Signing with this stable identity preserves macOS Accessibility/TCC grants across rebuilds. Do NOT ad-hoc sign (`-s -`): every rebuild gets a new CDHash and silently kills the mouse-button hotkey.
+- The globe/mouse listener creates its CGEvent tap once at spawn with no retry: after any Accessibility permission change, the APP MUST BE RESTARTED or mouse hotkeys stay dead while everything else looks fine.
+- Parakeet models live in ~/.cache/openwhispr/parakeet-models/<name>/ (needs encoder/decoder/joiner .int8.onnx + tokens.txt); pre-staging there skips the in-app download.
+- Never accept in-app auto-update prompts: they'd clobber the customized build. Update via git pull + rebuild.
+- If hotkeys die after a signature change anyway: toggling Accessibility does NOT refresh the stored signature fingerprint (csreq). Purge with `tccutil reset Accessibility com.bettrwispr.app` (+ `ListenEvent`), then re-grant fresh and restart the app. Verify via debug log: healthy launch has no "Failed to create mouse event tap" and no "accessibility not trusted" lines.
+- No account UI (2026-08-04). `CLOUD_ENABLED` in `src/config/constants.ts` is the single switch, derived from `VITE_AUTH_URL` being set. It hides the onboarding auth step, the Settings > Account tab (default section falls back to General), the sidebar upgrade/limit banners, the "Sign in required" meetings empty state, the upload Create Account button, and the cloud entry in all four inference-mode pickers. `readInferenceMode()` in settingsStore also refuses to resolve to `"openwhispr"` when cloud is off, so a stored cloud mode from a previous build falls back to local instead of selecting an option that is no longer listed. Setting `VITE_AUTH_URL` at build time brings the whole account flow back — nothing was deleted, so don't "clean up" the auth components.
+- Cut loose from upstream (2026-08-04). Cloud accounts are now opt-in: `AUTH_URL` defaults to empty, so `authClient` is null and `useAuth` falls back to `useStaticSession` with no network call. That off-switch is upstream's own seam (`!AUTH_URL || !authClient` guards in AuthenticationStep/ForgotPasswordView) — set `VITE_AUTH_URL` to turn cloud back on. The auto-updater is off via `UPDATE_FEED = null` in `src/updater.js`; it previously checked their GitHub releases on startup and every 4 hours. `publish` and mac `identity` in electron-builder.json are null, so nothing targets their repo and signing stays manual. Git: `upstream` is fetch-only (push URL deliberately bogus), no `origin` until you make your own repo. NOTE: `strict` is false in tsconfig, so TypeScript will NOT flag null access on `authClient` — guard by hand when touching auth.
+- Build still pulls two things from their GitHub org, by design: prebuilt whisper.cpp binaries (`OpenWhispr/whisper.cpp`, used by download-whisper-cpp.js + whisperCuda/VulkanManager) and `meeting-aec-helper`. Both are already vendored in `resources/bin/`, and the download scripts skip when the hash matches, so builds work offline. Do NOT let a rename touch those repo slugs — a `OpenWhispr` -> `BettrWispr` sweep silently breaks the download URLs and only `gpuBinaryManager.test.js` catches it.
+- Renamed OpenWhispr to BettrWispr (2026-08-04). Only the display name was swept. These still say "openwhispr" on purpose, and renaming any of them breaks something: `*.openwhispr.com` hostnames (the live cloud API/auth/MCP backend), the `openwhispr://` URL scheme (upstream's OAuth server redirects to it), `"openwhispr"` as an InferenceMode/provider value (stored in settings and sent to the API), `~/.cache/openwhispr` (3.5 GB of downloaded models), `~/.openwhispr/` (the published `@openwhispr/cli` bridge), `OPENWHISPR_*` env vars (live keys in userData `.env`), the `OpenWhispr/openwhispr` GitHub repo (native-binary downloads, update feed), and the Linux D-Bus name `com.openwhispr.App`. CHANGELOG.md, LICENSE, `nix/`, and `agent-skills/` are upstream records and were left whole.
