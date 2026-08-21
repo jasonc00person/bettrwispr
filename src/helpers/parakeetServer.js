@@ -13,6 +13,7 @@ const {
 const { getSafeTempDir } = require("./safeTempDir");
 const ParakeetWsServer = require("./parakeetWsServer");
 const { getModelRuntime, REQUIRED_MODEL_FILES } = require("./parakeetModelInfo");
+const { planSegmentRanges } = require("./parakeetSegmenter");
 
 const SAMPLE_RATE = 16000;
 const BYTES_PER_SAMPLE = 4; // float32
@@ -127,27 +128,34 @@ class ParakeetServerManager {
         return result;
       }
 
+      const ranges = planSegmentRanges(samples, maxSegmentBytes, {
+        sampleRate: SAMPLE_RATE,
+      });
+
       debugLogger.debug("Parakeet segmenting long audio", {
         durationSeconds,
-        segmentCount: Math.ceil(samples.length / maxSegmentBytes),
+        segmentCount: ranges.length,
       });
 
       const texts = [];
       let totalElapsed = 0;
       let truncated = false;
 
-      for (let offset = 0; offset < samples.length; offset += maxSegmentBytes) {
-        const end = Math.min(offset + maxSegmentBytes, samples.length);
-        const segment = samples.subarray(offset, end);
+      for (const [segmentIndex, { start, end }] of ranges.entries()) {
+        const segment = samples.subarray(start, end);
         const result = await this.wsServer.transcribe(segment, SAMPLE_RATE);
         totalElapsed += result.elapsed || 0;
         if (result.truncated) truncated = true;
         if (result.text) {
           texts.push(result.text);
         } else {
+          // Boundaries land on silence now, so an empty segment is either real
+          // silence or dropped speech. Log the level so the two are tellable
+          // apart in a bug report.
           debugLogger.warn("Parakeet segment returned empty text", {
-            segmentIndex: offset / maxSegmentBytes,
+            segmentIndex,
             segmentDuration: segment.length / BYTES_PER_SAMPLE / SAMPLE_RATE,
+            segmentRms: computeFloat32RMS(segment),
           });
         }
       }
