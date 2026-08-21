@@ -9,37 +9,20 @@ import { useWindowDrag } from "./hooks/useWindowDrag";
 import { useAudioRecording } from "./hooks/useAudioRecording";
 import { useSettingsStore } from "./stores/settingsStore";
 
-// Sound Wave Icon Component (for idle/hover states)
-const SoundWaveIcon = ({ size = 16 }) => {
-  return (
-    <div className="flex items-center justify-center gap-1">
-      <div
-        className={`bg-white rounded-full`}
-        style={{ width: size * 0.25, height: size * 0.6 }}
-      ></div>
-      <div className={`bg-white rounded-full`} style={{ width: size * 0.25, height: size }}></div>
-      <div
-        className={`bg-white rounded-full`}
-        style={{ width: size * 0.25, height: size * 0.6 }}
-      ></div>
-    </div>
-  );
-};
-
-// Dot-row waveform: flat white dots at rest that stretch into bars with voice.
+// Dash-row waveform: flat white dashes at rest that stretch into bars with voice.
 // Bar heights are driven imperatively via barsRef (scrolling amplitude buffer),
 // so level updates never re-render React.
 const DotWaveform = ({ barsRef, dotCount = 10 }) => {
   return (
-    <div className="flex items-center justify-center gap-[3px]" style={{ height: 16 }}>
+    <div className="flex items-center justify-center gap-[2px]" style={{ height: 14 }}>
       {[...Array(dotCount)].map((_, i) => (
         <div
           key={i}
           ref={barsRef ? (el) => (barsRef.current[i] = el) : undefined}
           className="bg-white rounded-full"
           style={{
-            width: 3,
-            height: 3,
+            width: 2,
+            height: 1.5,
             transition: "height 90ms ease-out",
           }}
         />
@@ -49,11 +32,16 @@ const DotWaveform = ({ barsRef, dotCount = 10 }) => {
 };
 
 // Segmented ring spinner shown while a transcription is being processed
-const ProcessingSpinner = ({ size = 15 }) => {
+const ProcessingSpinner = ({ size = 15, spinning = true }) => {
   return (
     <div
       className="relative"
-      style={{ width: size, height: size, animation: "bw-spin 0.9s steps(8) infinite" }}
+      style={{
+        width: size,
+        height: size,
+        animation: "bw-spin 0.9s steps(8) infinite",
+        animationPlayState: spinning ? "running" : "paused",
+      }}
     >
       {[...Array(8)].map((_, i) => (
         <div
@@ -70,6 +58,43 @@ const ProcessingSpinner = ({ size = 15 }) => {
     </div>
   );
 };
+
+// The pill keeps one shape in every state — the listening shape. Nothing
+// resizes when dictation starts; only the contents cross-fade in place.
+// Sizes and colours are sampled from the reference capture, converted from its
+// 2x pixels: 102x30 shell, 18px circles inset 5, 8px to a 38px dash row.
+const PILL_WIDTH = 102;
+const PILL_HEIGHT = 30;
+const PILL_BORDER = 1;
+const PILL_BUTTON = 18; // cancel/confirm circles
+const PILL_INSET = 5; // shell edge to circle
+const PILL_GAP = 8; // circle to waveform
+const WAVE_WIDTH = PILL_WIDTH - 2 * (PILL_BORDER + PILL_INSET + PILL_BUTTON + PILL_GAP);
+const WAVE_BARS = 10;
+const PILL_BG = "#000000";
+const PILL_STROKE = "#302f2f";
+const CANCEL_BG = "#4c4a43";
+const CONFIRM_FG = "#1a1a1a";
+
+const PILL_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
+
+// One stacked content layer of the pill. Layers share the same centre line, so
+// the resting dots stay put while the cancel/confirm controls fade in around them.
+const PillLayer = ({ active, children }) => (
+  <div
+    className="absolute left-1/2 top-1/2 flex items-center justify-center"
+    style={{
+      width: "max-content",
+      opacity: active ? 1 : 0,
+      transform: `translate(-50%, -50%) scale(${active ? 1 : 0.94})`,
+      pointerEvents: active ? "auto" : "none",
+      transition: `opacity 140ms ease-out, transform 220ms ${PILL_EASE}`,
+      transitionDelay: active ? "60ms" : "0ms",
+    }}
+  >
+    {children}
+  </div>
+);
 
 // Tooltip Component
 const Tooltip = ({ children, content, emoji, align = "center" }) => {
@@ -231,7 +256,6 @@ export default function App() {
   }, [setWindowInteractivity]);
 
   // Scrolling amplitude buffer for the waveform bars (newest sample rightmost).
-  const WAVE_BARS = 11;
   const waveBarsRef = useRef([]);
   const waveLevelsRef = useRef(new Array(WAVE_BARS).fill(0));
 
@@ -243,7 +267,7 @@ export default function App() {
       // Noise floor keeps true silence flat; sqrt lifts quiet speech so the
       // bars stay lively at conversational mic levels.
       const effective = Math.max(0, levels[i] - 0.008);
-      const h = 3 + Math.min(1, Math.sqrt(effective * 9)) * 11;
+      const h = 1.5 + Math.min(1, Math.sqrt(effective * 9)) * 10.5;
       el.style.height = `${h}px`;
     }
   }, []);
@@ -258,16 +282,11 @@ export default function App() {
     [applyWaveHeights]
   );
 
-  const {
-    isRecording,
-    isProcessing,
-    micCaptureStatus,
-    toggleListening,
-    cancelRecording,
-  } = useAudioRecording(toast, {
-    onToggle: handleDictationToggle,
-    onAudioLevel: handleAudioLevel,
-  });
+  const { isRecording, isProcessing, micCaptureStatus, toggleListening, cancelRecording } =
+    useAudioRecording(toast, {
+      onToggle: handleDictationToggle,
+      onAudioLevel: handleAudioLevel,
+    });
 
   // Flatten the bars whenever a recording ends or begins.
   useEffect(() => {
@@ -313,6 +332,17 @@ export default function App() {
     prevAutoHideRef.current = floatingIconAutoHide;
     return () => clearTimeout(hideTimeout);
   }, [isRecording, isProcessing, floatingIconAutoHide, toastCount]);
+
+  // Replay the pop-in whenever the panel becomes visible again (hotkey summon
+  // after auto-hide) — remounting the shell restarts the entrance animation.
+  const [appearKey, setAppearKey] = useState(0);
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (!document.hidden) setAppearKey((key) => key + 1);
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  }, []);
 
   const handleClose = () => {
     window.electronAPI.hideWindow();
@@ -384,6 +414,14 @@ export default function App() {
 
   const isExpanded = micState === "recording" || micState === "unavailable";
   const isBusy = micState === "processing";
+
+  // Pop out of whichever edge the pill is anchored to.
+  const pillOrigin =
+    panelStartPosition === "bottom-left"
+      ? "bottom left"
+      : panelStartPosition === "center"
+        ? "bottom center"
+        : "bottom right";
 
   return (
     <div className="dictation-window">
@@ -463,21 +501,22 @@ export default function App() {
               }}
               onFocus={() => setIsHovered(true)}
               onBlur={() => setIsHovered(false)}
-              className="flex items-center overflow-hidden select-none"
+              key={appearKey}
+              className="relative overflow-hidden select-none"
               style={{
-                backgroundColor: "#1a1a1a",
+                backgroundColor: PILL_BG,
+                border: `${PILL_BORDER}px solid ${PILL_STROKE}`,
                 borderRadius: 999,
-                height: isExpanded || isBusy ? 34 : 28,
-                padding: isExpanded ? "0 4px" : isBusy ? "0 12px" : "0 10px",
-                gap: isExpanded ? 6 : 6,
+                width: PILL_WIDTH,
+                height: PILL_HEIGHT,
+                transformOrigin: pillOrigin,
                 boxShadow: "0 4px 14px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3)",
                 cursor: isBusy ? "default" : isDragging ? "grabbing" : "pointer",
-                transition:
-                  "height 0.2s cubic-bezier(0.4, 0, 0.2, 1), padding 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+                animation: "pill-pop-in 240ms cubic-bezier(0.34, 1.4, 0.64, 1)",
               }}
             >
-              {isExpanded ? (
-                <>
+              <PillLayer active={isExpanded}>
+                <div className="flex items-center" style={{ gap: PILL_GAP }}>
                   {/* Cancel — charcoal circle, white X */}
                   <button
                     aria-label={t("app.buttons.cancelRecording")}
@@ -487,19 +526,23 @@ export default function App() {
                       cancelRecording();
                     }}
                     className="flex items-center justify-center rounded-full shrink-0"
-                    style={{ width: 26, height: 26, backgroundColor: "#48484a" }}
+                    style={{
+                      width: PILL_BUTTON,
+                      height: PILL_BUTTON,
+                      backgroundColor: CANCEL_BG,
+                    }}
                   >
-                    <X size={13} strokeWidth={2.75} color="#ffffff" />
+                    <X size={14} strokeWidth={2.4} color="#ffffff" />
                   </button>
 
-                  {/* Live waveform dots */}
-                  <div className="px-1" style={{ minWidth: 76 }}>
+                  {/* Live waveform */}
+                  <div style={{ width: WAVE_WIDTH }}>
                     {micState === "unavailable" ? (
-                      <span className="block text-center text-white text-[13px] font-semibold">
+                      <span className="block text-center text-white text-[12px] font-semibold">
                         !
                       </span>
                     ) : (
-                      <DotWaveform barsRef={waveBarsRef} dotCount={11} />
+                      <DotWaveform barsRef={waveBarsRef} dotCount={WAVE_BARS} />
                     )}
                   </div>
 
@@ -512,27 +555,52 @@ export default function App() {
                       toggleListening();
                     }}
                     className="flex items-center justify-center rounded-full shrink-0"
-                    style={{ width: 26, height: 26, backgroundColor: "#ffffff" }}
+                    style={{
+                      width: PILL_BUTTON,
+                      height: PILL_BUTTON,
+                      backgroundColor: "#ffffff",
+                    }}
                   >
-                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                    <svg width="13" height="13" viewBox="0 0 12 12" fill="none">
                       <path
                         d="M2 6.2 L4.8 9 L10 3.4"
-                        stroke="#1a1a1a"
-                        strokeWidth="1.8"
+                        stroke={CONFIRM_FG}
+                        strokeWidth="1.35"
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       />
                     </svg>
                   </button>
-                </>
-              ) : isBusy ? (
-                <>
-                  <DotWaveform dotCount={10} />
-                  <ProcessingSpinner size={15} />
-                </>
-              ) : (
-                <SoundWaveIcon size={micState === "hover" ? 13 : 11} />
-              )}
+                </div>
+              </PillLayer>
+
+              <PillLayer active={isBusy}>
+                {/* Spinner hangs off the side so the waveform keeps the same
+                    centre it has while listening. */}
+                <div className="relative" style={{ width: WAVE_WIDTH }}>
+                  <DotWaveform dotCount={WAVE_BARS} />
+                  <div
+                    className="absolute top-1/2"
+                    style={{ right: -23, transform: "translateY(-50%)" }}
+                  >
+                    <ProcessingSpinner size={12} spinning={isBusy} />
+                  </div>
+                </div>
+              </PillLayer>
+
+              {/* Resting state: the same waveform the listener shows, so starting
+                  dictation only fades the cancel/confirm controls in around it. */}
+              <PillLayer active={!isExpanded && !isBusy}>
+                <div
+                  style={{
+                    width: WAVE_WIDTH,
+                    opacity: micState === "hover" ? 1 : 0.75,
+                    transition: "opacity 180ms ease-out",
+                  }}
+                >
+                  <DotWaveform dotCount={WAVE_BARS} />
+                </div>
+              </PillLayer>
             </div>
           </Tooltip>
           {isCommandMenuOpen && (
