@@ -37,6 +37,7 @@ export const useAudioRecording = (toast, options = {}) => {
 
         audioManagerRef.current.setVoiceAgentRequested(voiceAgentRequested);
         audioManagerRef.current.setTranslationRequested(translationRequested);
+        audioManagerRef.current.prewarmReasoningModel();
 
         // Retry STT config fetch if it wasn't loaded on mount (e.g. auth wasn't ready)
         if (!audioManagerRef.current.sttConfig) {

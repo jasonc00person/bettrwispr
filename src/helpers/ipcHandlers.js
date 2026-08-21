@@ -4086,6 +4086,18 @@ class IPCHandlers {
       }
     });
 
+    // Best-effort warm-up fired when a dictation starts, so the model loads
+    // while the user is still speaking. Silently a no-op if the model isn't
+    // local/downloaded or the server is already warm.
+    ipcMain.handle("llama-server-prewarm", async (_event, modelId) => {
+      try {
+        const modelManager = require("./modelManagerBridge").default;
+        return { success: await modelManager.prewarmServer(modelId) };
+      } catch (error) {
+        return { success: false, error: error.message };
+      }
+    });
+
     ipcMain.handle("llama-server-stop", async () => {
       try {
         const modelManager = require("./modelManagerBridge").default;

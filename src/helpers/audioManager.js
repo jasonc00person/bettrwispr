@@ -37,7 +37,9 @@ import {
   getBatchTranscriptionModel,
   getTranscriptionProvider,
   isOnlineParakeetModel,
+  resolveInferenceProvider,
 } from "../models/ModelRegistry";
+import { resolvePrewarmModel } from "./reasoningPrewarm";
 import { shouldSkipTranscriptionApiKey } from "./transcriptionAuth";
 import {
   isSelfHostedTranscription,
@@ -550,6 +552,34 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
   setTranslationRequested(requested) {
     this.translationRequested = requested;
     this.translationApplied = false;
+  }
+
+  // Fire-and-forget at recording start: begin loading the local reasoning model
+  // while the user is still speaking, so cleanup after transcription doesn't pay
+  // the llama-server cold start that follows its idle stop.
+  prewarmReasoningModel() {
+    if (this.skipReasoning || !window.electronAPI?.llamaServerPrewarm) return;
+
+    const settings = getSettings();
+    const agent = resolveDictationAgentInference(settings, {
+      isCloudAgent: isCloudDictationAgentMode(),
+    });
+    const model = resolvePrewarmModel(
+      {
+        voiceAgentRequested: this.voiceAgentRequested,
+        translationRequested: this.translationRequested,
+        agent: { reachable: agent.reachable, model: agent.model, provider: agent.config.provider },
+        cleanup: {
+          enabled: !!settings.useCleanupModel,
+          isCloud: isCloudCleanupMode(),
+          model: getEffectiveCleanupModel(),
+        },
+      },
+      resolveInferenceProvider
+    );
+    if (model) {
+      window.electronAPI.llamaServerPrewarm(model).catch(() => {});
+    }
   }
 
   // In translation mode the STT hint is the configured source language, not

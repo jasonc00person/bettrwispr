@@ -114,8 +114,13 @@ class LlamaServerManager {
     // A change in drafter presence for the same model must still restart the
     // server so the new speculative-decoding flags take effect.
     const requestedDraftPath = options.draftModelPath || null;
-    if (this.ready && this.modelPath === modelPath && this.draftModelPath === requestedDraftPath)
+    if (this.ready && this.modelPath === modelPath && this.draftModelPath === requestedDraftPath) {
+      // A start against an already-loaded model (e.g. the dictation-start
+      // pre-warm) is an activity signal: keep the server alive through the
+      // recording it precedes instead of letting the idle stop fire mid-use.
+      this.resetIdleTimer();
       return;
+    }
 
     if (this.process) {
       await this.stop();
