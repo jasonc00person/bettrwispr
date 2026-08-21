@@ -495,6 +495,11 @@ export default function ReasoningModelSelector({
     setSelectedLocalProvider(providerId);
     setLocalReasoningProvider(providerId);
     const downloaded = await loadDownloadedModels();
+    // Browsing a provider tab must not rewrite a valid selection: auto-selecting
+    // here silently switched the active model to whichever tab was viewed last,
+    // showing "Active" on two tabs at once. Auto-select only when nothing
+    // valid is currently selected.
+    if (reasoningModel && downloaded.has(reasoningModel)) return;
     const provider = localProviders.find((p) => p.id === providerId);
     const models = provider?.models ?? [];
     if (models.length > 0) {
