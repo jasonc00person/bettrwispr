@@ -113,21 +113,23 @@ test("POST /v1/dictionary/update removes only the named words", (t) => {
   assert.deepEqual(ctx.db.getDictionary(), ["BettrWispr", "Bob"]);
 });
 
-test("POST /v1/dictionary/update broadcasts the new list to renderers", (t) => {
+test("POST /v1/dictionary/update broadcasts the new list to renderers", async (t) => {
   const ctx = createBridge(t);
   if (!ctx) return;
+
+  // Broadcasts are scheduled via setImmediate, so ones queued by earlier tests
+  // in this file can land after createBridge's reset. Drain them, then reset,
+  // so only this test's broadcast is counted.
+  await new Promise((resolve) => setImmediate(resolve));
+  ctx.broadcasts.length = 0;
 
   ctx.db.setDictionary(["BettrWispr"]);
   call(ctx.bridge, "POST", "/v1/dictionary/update", { add: ["Alice"] });
 
-  return new Promise((resolve) => {
-    setImmediate(() => {
-      assert.equal(ctx.broadcasts.length, 1);
-      assert.equal(ctx.broadcasts[0].channel, "dictionary-updated");
-      assert.deepEqual(ctx.broadcasts[0].payload, ["BettrWispr", "Alice"]);
-      resolve();
-    });
-  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(ctx.broadcasts.length, 1);
+  assert.equal(ctx.broadcasts[0].channel, "dictionary-updated");
+  assert.deepEqual(ctx.broadcasts[0].payload, ["BettrWispr", "Alice"]);
 });
 
 test("POST /v1/dictionary/update rejects a non-array field", (t) => {

@@ -199,11 +199,11 @@ test("default BettrWispr row is neither removed nor duplicated by cloud upsert",
     updated_at: "2026-07-22T12:00:00.000Z",
   });
 
-  const openWhisprRows = db.db
-    .prepare("SELECT * FROM custom_dictionary WHERE lower(word) = 'openwhispr'")
+  const defaultRows = db.db
+    .prepare("SELECT * FROM custom_dictionary WHERE lower(word) = 'bettrwispr'")
     .all();
-  assert.equal(openWhisprRows.length, 1);
-  assert.equal(openWhisprRows[0].cloud_id, "cloud-ow");
+  assert.equal(defaultRows.length, 1);
+  assert.equal(defaultRows[0].cloud_id, "cloud-ow");
   assert.ok(db.getDictionary().includes("Alice"));
 });
 
