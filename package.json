@@ -207,8 +207,6 @@
     "@tiptap/extensions": "3.30.5",
     "@tiptap/pm": "3.30.5",
     "@xmldom/xmldom": "0.8.15",
-    "fast-xml-builder": "1.2.0",
-    "fast-xml-parser": "5.7.2",
     "ip-address": "10.2.0",
     "markdown-it": "14.3.3",
     "tmp": "0.2.7"
