@@ -2,7 +2,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 
-const { resolveSystemTarExecutable, runSystemTar } = require("../../src/helpers/systemTar");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const os = require("node:os");
+const {
+  resolveSystemTarExecutable,
+  runSystemTar,
+  extractTarBz2WithJS,
+} = require("../../src/helpers/systemTar");
 
 function makeChild({ closeOnKill = true } = {}) {
   const child = new EventEmitter();
@@ -112,4 +119,21 @@ test("rejects after the kill grace period when the killed process never closes",
     /tar extraction timed out after 10ms/
   );
   assert.equal(child.killed, true);
+});
+
+test("the JS fallback extracts a bzip2 model archive without system tar", async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "model-tar-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const archive = path.join(dir, "model.tar.bz2");
+  // A bzip2-compressed USTAR fixture containing only model/hello.txt.
+  const data = Buffer.from(
+    "QlpoOTFBWSZTWculnZQAAHb7gMqQAIBAAe2AIABmRp5ACAggAFQ0SeoAHpHqNGTagkpqeoaAABoH3dgyEFLoQi6WESauNCBEA5YkNe4ngIaBBuUU4aNchiOYfwTOUyU1lRDFKu9XWJEQH4u5IpwoSGXSzsoA",
+    "base64"
+  );
+  await fs.writeFile(archive, data);
+  await extractTarBz2WithJS(archive, dir);
+  assert.equal(await fs.readFile(path.join(dir, "model", "hello.txt"), "utf8"), "demo model\n");
+
+  await fs.writeFile(archive, data.subarray(0, 32));
+  await assert.rejects(extractTarBz2WithJS(archive, dir));
 });

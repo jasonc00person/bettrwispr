@@ -108,7 +108,21 @@ function runSystemTar(
   });
 }
 
+async function extractTarBz2WithJS(archivePath, destDir) {
+  const { createReadStream } = require("node:fs");
+  const { PassThrough } = require("node:stream");
+  const { pipeline } = require("node:stream/promises");
+  const unbzip2 = require("unbzip2-stream");
+  const tar = require("tar");
+
+  // tar 8 consumes an async iterable. unbzip2-stream emits a legacy Node stream.
+  await pipeline(createReadStream(archivePath), unbzip2(), new PassThrough(), async (input) =>
+    tar.x({ input, cwd: destDir })
+  );
+}
+
 module.exports = {
+  extractTarBz2WithJS,
   resolveSystemTarExecutable,
   runSystemTar,
 };
